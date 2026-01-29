@@ -1,0 +1,10 @@
+venv/
+proyectos_data/
+__pycache__/
+*.pyc
+.git/
+.gitignore
+*.tar
+*.zip
+docker-compose.yml
+Dockerfile

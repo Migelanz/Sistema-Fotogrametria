@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Panel de Control | Sistema Fotogrametrico</title>
+    <style>
+        /* CSS BASE - 100% OFFLINE */
+        :root { 
+            --primary-color: #0078d4; 
+            --bg-color: #1e1e1e; 
+            --card-bg: #252526; 
+            --text-color: #e0e0e0; 
+            --border-color: #3e3e42;
+        }
+
+        /* Uso de fuentes del sistema operativo para evitar peticiones HTTP */
+        body { 
+            font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-color); 
+            color: var(--text-color); 
+            margin: 0; 
+            padding: 20px; 
+        }
+        
+        .main-container { 
+            max-width: 1200px; 
+            margin: 0 auto; 
+            display: grid; 
+            grid-template-columns: 1fr 1fr; 
+            gap: 20px; 
+        }
+        
+        .card { 
+            background: var(--card-bg); 
+            padding: 25px; 
+            border-radius: 6px; 
+            border: 1px solid var(--border-color); 
+        }
+        
+        .full-width { grid-column: span 2; }
+        
+        h1 { text-align: center; margin-bottom: 40px; font-weight: 300; letter-spacing: 1px; }
+        h2 { 
+            margin-top: 0; 
+            border-bottom: 2px solid var(--primary-color); 
+            padding-bottom: 10px; 
+            font-size: 1.1rem; 
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        
+        label { display: block; margin: 15px 0 8px; font-weight: 600; font-size: 0.9rem; color: #a0a0a0; }
+        
+        input[type="text"], input[type="file"] { 
+            width: 100%; 
+            padding: 12px; 
+            background: #333; 
+            border: 1px solid var(--border-color); 
+            color: white; 
+            box-sizing: border-box; 
+            font-family: monospace;
+        }
+        
+        .btn-action { 
+            width: 100%; 
+            padding: 14px; 
+            background: var(--primary-color); 
+            color: white; 
+            border: none; 
+            font-weight: 600; 
+            cursor: pointer; 
+            margin-top: 20px; 
+            text-transform: uppercase;
+        }
+        .btn-action:hover { background: #006abc; }
+        
+        #status-box { 
+            background: #111; 
+            font-family: 'Consolas', 'Monaco', monospace; 
+            color: #ccc; 
+            height: 200px; 
+            overflow-y: auto; 
+            padding: 15px; 
+            border: 1px solid var(--border-color); 
+            font-size: 0.85rem; 
+        }
+        
+        .log-step { margin: 4px 0; border-bottom: 1px solid #222; padding-bottom: 2px; }
+        .success { color: #6A9955; } 
+        .error { color: #F44747; } 
+        .info { color: #569CD6; } 
+        .warn { color: #D7BA7D; }
+        
+        .project-list { list-style: none; padding: 0; margin: 0; }
+        .project-item { 
+            background: #333; 
+            margin-bottom: 8px; 
+            padding: 15px; 
+            display: flex; 
+            justify-content: space-between; 
+            align-items: center; 
+            border-left: 3px solid var(--border-color);
+        }
+        .project-item.ready { border-left-color: #6A9955; }
+        
+        .btn-open { 
+            background: #333; 
+            color: white; 
+            text-decoration: none; 
+            padding: 6px 16px; 
+            border: 1px solid #555; 
+            font-size: 0.85rem; 
+        }
+        .btn-open:hover { background: #444; }
+        
+        /* Utility Classes para Modo Foco */
+        .hidden { display: none; }
+        .status-fullscreen { grid-column: span 2; min-height: 600px; }
+        .status-fullscreen #status-box { height: 500px; font-size: 1rem; }
+    </style>
+</head>
+<body>
+
+    <h1 id="main-title">PLATAFORMA DE PROCESAMIENTO OFFLINE</h1>
+
+    <div class="main-container">
+        
+        <div id="card-new" class="card">
+            <h2>Nuevo Proyecto</h2>
+            <label>IDENTIFICADOR DE ZONA</label>
+            <input type="text" id="projectName" placeholder="ZONA_A_001">
+            <label>DATASET (IMAGENES)</label>
+            <input type="file" id="imageInput" multiple accept="image/*">
+            <button id="startBtn" class="btn-action" onclick="ejecutarTodo()">EJECUTAR PROCESAMIENTO</button>
+        </div>
+
+        <div id="card-status" class="card">
+            <h2>REGISTRO DE SISTEMA</h2>
+            <div id="status-box">SYSTEM_READY...</div>
+        </div>
+
+        <div id="card-history" class="card full-width">
+            <h2>MODELOS GENERADOS</h2>
+            <ul id="projectList" class="project-list"><li>Cargando indice local...</li></ul>
+        </div>
+    </div>
+
+    <script>
+        cargarProyectos();
+
+        function log(msg, type='info') {
+            const box = document.getElementById('status-box');
+            const time = new Date().toISOString().split('T')[1].split('.')[0];
+            let prefix = '[INFO]';
+            if (type === 'success') prefix = '[SUCCESS]';
+            if (type === 'error') prefix = '[CRITICAL]';
+            if (type === 'warn') prefix = '[WARNING]';
+
+            box.innerHTML += `<div class="log-step ${type}">${prefix} ${time} | ${msg}</div>`;
+            box.scrollTop = box.scrollHeight;
+        }
+
+        function toggleFocusMode(active) {
+            const title = document.getElementById('main-title');
+            if (active) {
+                document.getElementById('card-new').classList.add('hidden');
+                document.getElementById('card-history').classList.add('hidden');
+                document.getElementById('card-status').classList.add('status-fullscreen');
+                title.innerText = "PROCESAMIENTO EN CURSO - NO CERRAR VENTANA";
+            } else {
+                document.getElementById('card-new').classList.remove('hidden');
+                document.getElementById('card-history').classList.remove('hidden');
+                document.getElementById('card-status').classList.remove('status-fullscreen');
+                title.innerText = "PLATAFORMA DE PROCESAMIENTO OFFLINE";
+            }
+        }
+
+        async function ejecutarTodo() {
+            const name = document.getElementById('projectName').value.trim().replace(/\s+/g, '_');
+            const files = document.getElementById('imageInput').files;
+            
+            if (!name) return alert("Error: Identificador de proyecto requerido.");
+            if (files.length === 0) return alert("Error: Dataset de imagenes vacio.");
+
+            toggleFocusMode(true);
+            document.getElementById('status-box').innerHTML = "";
+            
+            try {
+                log(`Iniciando carga de dataset (${files.length} archivos)...`, 'info');
+                const fd = new FormData();
+                fd.append('project_name', name);
+                for (let f of files) fd.append('images', f);
+
+                let res = await fetch('/api/upload', { method: 'POST', body: fd });
+                if (!res.ok) throw new Error("Fallo en transmision de datos local.");
+                log("Carga de dataset completada.", 'success');
+
+                log("Inicializando motor de fotogrametria (Docker)...", 'warn');
+                res = await fetch('/api/process', { 
+                    method: 'POST', 
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ project_name: name })
+                });
+                if (!res.ok) throw new Error("Fallo critico en motor ODM.");
+                log("Reconstruccion 3D finalizada exitosamente.", 'success');
+
+                log("Ejecutando post-procesamiento y optimizacion GLB...", 'info');
+                res = await fetch('/api/optimize', { 
+                    method: 'POST', 
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ project_name: name })
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error("Fallo en conversion de formato.");
+
+                log("Secuencia completada. Renderizando visor...", 'success');
+                setTimeout(() => window.location.href = data.url, 1500);
+
+            } catch (e) {
+                log(`EXCEPTION: ${e.message}`, 'error');
+                setTimeout(() => toggleFocusMode(false), 4000);
+            }
+        }
+
+        async function cargarProyectos() {
+            try {
+                const res = await fetch('/api/projects');
+                const projects = await res.json();
+                const list = document.getElementById('projectList');
+                list.innerHTML = "";
+                
+                if (projects.length === 0) list.innerHTML = "<li style='padding:15px; color:#666;'>No se encontraron modelos locales.</li>";
+
+                projects.forEach(p => {
+                    list.innerHTML += `<li class="project-item ${p.ready ? 'ready' : ''}">
+                        <span style="font-family: monospace; font-size: 1.1em;">${p.name}</span>
+                        ${p.ready ? `<a href="/viewer?project=${p.name}" class="btn-open">ABRIR VISOR</a>` : '<span style="color:#666">PROCESANDO...</span>'}
+                    </li>`;
+                });
+            } catch (e) { console.error(e); }
+        }
+    </script>
+</body>
+</html>
