@@ -1,0 +1,11 @@
+# Ignorar carpetas de datos pesados
+proyectos_data/
+static/models/
+
+# Ignorar archivos temporales de Python
+__pycache__/
+*.pyc
+
+# Ignorar archivos de sistema
+.DS_Store
+Thumbs.db
